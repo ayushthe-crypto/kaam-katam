@@ -81,12 +81,25 @@ function SessionReview() {
     const { overallScore, metrics, role, level, questions, startTime, endTime } = activeSession;
     const finalMetrics = metrics || {};
 
-    // ✅ CHART DATA: Map questions with both technical and confidence scores
-    const chartData = activeSession?.questions?.map((q, i) => ({
-        name: `Q${i + 1}`,
+    const scaleConfidence = (v) => {
+        const num = Number(v) || 0;
+        const decimal = num > 1 ? num / 100 : num;
+        return Number((decimal * 10).toFixed(1));
+    };
+
+    // Map questions to include scaled confidence (0-10)
+    const mappedQuestions = (questions || []).map((q) => ({
+        ...q,
         technicalScore: q.technicalScore || q.score || 0,
-        confidenceScore: q.confidenceScore || 0,
-    })) || [];
+        confidenceScaled: scaleConfidence(q.confidenceScore || 0)
+    }));
+
+    // ✅ CHART DATA: Map questions with both technical and scaled confidence scores
+    const chartData = mappedQuestions.map((q, i) => ({
+        name: `Q${i + 1}`,
+        technicalScore: q.technicalScore,
+        confidenceScaled: q.confidenceScaled,
+    }));
 
     const barData = {
         labels: chartData.map(item => item.name),
@@ -96,12 +109,14 @@ function SessionReview() {
                 data: chartData.map(item => item.technicalScore),
                 backgroundColor: chartData.map(item => item.technicalScore > 70 ? '#10b981' : '#f59e0b'),
                 borderRadius: 8,
+                yAxisID: 'yTech',
             },
             {
                 label: 'Confidence Score',
-                data: chartData.map(item => item.confidenceScore),
-                backgroundColor: chartData.map(item => item.confidenceScore > 70 ? '#3b82f6' : '#ec4899'),
+                data: chartData.map(item => item.confidenceScaled),
+                backgroundColor: chartData.map(item => item.confidenceScaled > 7 ? '#3b82f6' : '#ec4899'),
                 borderRadius: 8,
+                yAxisID: 'yConf',
             }
         ],
     };
@@ -124,7 +139,7 @@ function SessionReview() {
                 {[
                     { label: 'Overall Result', value: `${overallScore}%`, color: 'teal' },
                     { label: 'Avg Technical', value: `${finalMetrics.avgTechnical}%`, color: 'slate' },
-                    { label: 'Avg Confidence', value: `${finalMetrics.avgConfidence}%`, color: 'slate' },
+                    { label: 'Avg Confidence', value: `${scaleConfidence(finalMetrics.avgConfidence || 0)}`, color: 'slate' },
                     { label: 'Session Time', value: formatDuration(startTime, endTime), color: 'slate' }
                 ].map((stat, i) => (
                     <div key={i} className={`min-w-[160px] snap-center bg-white/5 backdrop-blur-md p-6 sm:p-8 rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-white/10 border-l-[8px] ${stat.color === 'teal' ? 'border-l-teal-400' : 'border-l-white/10'}`}>
@@ -143,15 +158,38 @@ function SessionReview() {
                             data={barData}
                             options={{
                                 maintainAspectRatio: false,
-                                plugins: { legend: { display: true, labels: { color: 'rgba(255, 255, 255, 0.7)' } } },
+                                plugins: {
+                                    legend: { display: true, labels: { color: 'rgba(255, 255, 255, 0.7)' } },
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(context) {
+                                                const label = context.dataset.label || '';
+                                                const val = context.parsed && context.parsed.y !== undefined ? context.parsed.y : context.raw;
+                                                if (label === 'Confidence Score') return `${label}: ${Number(val).toFixed(1)}`;
+                                                if (label === 'Technical Score') return `${label}: ${val}%`;
+                                                return `${label}: ${val}`;
+                                            }
+                                        }
+                                    }
+                                },
                                 scales: {
-                                    y: { 
-                                        beginAtZero: true, 
-                                        max: 100, 
+                                    yTech: {
+                                        type: 'linear',
+                                        position: 'left',
+                                        beginAtZero: true,
+                                        max: 100,
                                         grid: { color: 'rgba(255, 255, 255, 0.05)' },
                                         ticks: { color: 'rgba(255, 255, 255, 0.5)' }
                                     },
-                                    x: { 
+                                    yConf: {
+                                        type: 'linear',
+                                        position: 'right',
+                                        beginAtZero: true,
+                                        max: 10,
+                                        grid: { drawOnChartArea: false },
+                                        ticks: { color: 'rgba(255, 255, 255, 0.5)' }
+                                    },
+                                    x: {
                                         grid: { display: false },
                                         ticks: { color: 'rgba(255, 255, 255, 0.5)' }
                                     }
@@ -171,7 +209,7 @@ function SessionReview() {
                     Answer Intelligence
                 </h3>
                 <div className="space-y-6 sm:space-y-10">
-                    {questions.map((q, index) => (
+                    {mappedQuestions.map((q, index) => (
                         <div key={index} className="bg-white/5 backdrop-blur-md rounded-3xl sm:rounded-[3rem] border border-white/10 shadow-sm overflow-hidden group hover:shadow-lg transition-all duration-500">
                             <div className="p-6 sm:p-10 space-y-6 sm:space-y-8">
 
@@ -187,7 +225,7 @@ function SessionReview() {
                                         </div>
                                         <div className="px-3 py-1.5 sm:px-5 sm:py-2 rounded-xl sm:rounded-2xl border border-blue-400/20 bg-blue-500/10 flex items-center gap-2">
                                             <span className="text-[8px] sm:text-[10px] font-black uppercase text-white">Conf</span>
-                                            <span className="text-xs sm:text-sm font-black text-blue-400">{q.confidenceScore}%</span>
+                                            <span className="text-xs sm:text-sm font-black text-blue-400">{q.confidenceScaled}</span>
                                         </div>
                                     </div>
                                 </div>

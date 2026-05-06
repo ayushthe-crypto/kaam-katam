@@ -17,7 +17,7 @@ const ROLE_DESCRIPTIONS = {
   "HR/Behavioral": "Behavioral and situational interview focused on communication, culture fit, leadership, conflict resolution, and adaptability."
 };
 const LEVELS = ["Junior", "Mid-Level", "Senior"];
-const TYPES = [{ label: 'Oral only', value: 'oral-only' }, { label: 'Coding Mix', value: 'coding-mix' }];
+const TYPES = [{ label: 'Oral', value: 'oral-only' }, { label: 'Coding', value: 'coding-mix' }];
 const COUNTS = [5, 10, 15];
 const tips = [
   "Explain your thought process clearly in every answer.",
@@ -89,8 +89,14 @@ const Dashboard = () => {
   const averageTechnical = completedSessions.length > 0
     ? Math.round(completedSessions.reduce((sum, session) => sum + (session.metrics?.avgTechnical || 0), 0) / completedSessions.length)
     : 0;
+  const scaleConfidence = (v) => {
+    const num = Number(v) || 0;
+    const decimal = num > 1 ? num / 100 : num;
+    return Number((decimal * 10).toFixed(1));
+  };
+
   const averageConfidence = completedSessions.length > 0
-    ? Math.round(completedSessions.reduce((sum, session) => sum + (session.metrics?.avgConfidence || 0), 0) / completedSessions.length)
+    ? Number((completedSessions.reduce((sum, session) => sum + scaleConfidence(session.metrics?.avgConfidence || 0), 0) / completedSessions.length).toFixed(1))
     : 0;
 
   useEffect(() => {
@@ -248,12 +254,12 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <div className="flex items-center justify-between text-sm text-slate-300">
-                    <span>Behavioral Skills</span>
-                    <span>{averageConfidence}%</span>
-                  </div>
-                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full rounded-full bg-teal-400" style={{ width: `${averageConfidence}%` }}></div>
-                  </div>
+                      <span>Behavioral Skills</span>
+                      <span>{averageConfidence}</span>
+                    </div>
+                    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full rounded-full bg-teal-400" style={{ width: `${averageConfidence * 10}%` }}></div>
+                    </div>
                 </div>
               </div>
             </article>
