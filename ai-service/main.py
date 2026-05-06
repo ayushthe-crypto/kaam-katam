@@ -4,6 +4,7 @@ import io
 import json
 import re
 import tempfile
+import random
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, validator
@@ -149,25 +150,71 @@ async def generate_questions(request: QuestionRequest):
             ],
         }
 
+        # Familiar placement-style datasets and foundational topic rotation
+        scenario_datasets = [
+            "Iris (basic classification and feature handling)",
+            "Titanic (missing values, categorical encoding, and binary classification)",
+            "House Prices (regression with numeric and categorical features)",
+            "Healthcare (simple patient dataset with nulls and outliers)",
+            "FinTech (basic credit risk or fraud-style classification)",
+            "E-commerce (customer purchase and churn data)",
+            "Retail Sales (simple forecasting or aggregation tasks)",
+            "Movie Ratings (basic recommendation or rating analysis)",
+        ]
+
+        foundational_topics = [
+            "array slicing and indexing",
+            "removing null values",
+            "filling missing values with mean or median",
+            "one-hot encoding categorical columns",
+            "label encoding a target column",
+            "train-test split using scikit-learn",
+            "standard scaling numeric features",
+            "basic outlier removal using IQR",
+            "linear regression with scikit-learn",
+            "logistic regression for binary classification",
+            "basic SQL SELECT, WHERE, ORDER BY, and GROUP BY queries",
+            "joining two simple tables in SQL",
+            "finding mean, median, and mode of a list",
+            "simple pandas groupby and aggregation",
+        ]
+
         # Determine difficulty guidelines based on level
         difficulty_guidelines = {
             "Junior": """
-- Focus on basic data structures (arrays, lists, dictionaries)
-- Include fundamental algorithms (sorting, searching, loops)
-- Simple syntax and concept validation
-- Examples: "Write a function to find the mean of a list", "Implement a simple for-loop pattern", "Basic data cleaning operations"
+JUNIOR / PLACEMENT DATA SCIENTIST - Focus on core coding tasks only:
+- Array manipulation with lists, numpy arrays, and pandas Series/DataFrames
+- Basic data cleaning: remove nulls, fill missing values, drop duplicates, simple type conversion
+- Basic feature handling: one-hot encoding, label encoding, scaling numeric columns
+- Basic ML: linear regression, logistic regression, train-test split, simple evaluation
+- SQL basics: SELECT, WHERE, ORDER BY, GROUP BY, JOIN, simple aggregations
+- Libraries: pandas, numpy, scikit-learn
+- Use Case: College lab exam or entry-level campus placement style questions
+- Output Requirement: Every question must ask the candidate to write code only. Use prompts like "Write a Python function to..." or "Implement code to...". No explanation, no theory, no verbal description in the answer.
+- Examples: "Write code to load a CSV and handle missing values by filling them with the mean (submit only code)", "Write a Python function to find the mean, median, and mode of a list without using external libraries (submit only code)"
 """,
             "Mid": """
-- Focus on intermediate algorithms and optimization techniques
-- Include moderate system design concepts
-- Data processing and manipulation at scale
-- Examples: "Implement an efficient algorithm with O(n log n) complexity", "Optimize this slow data processing pipeline", "Design a caching strategy for repeated queries"
+MID / PLACEMENT DATA SCIENTIST - Focus on slightly harder coding tasks only:
+- Data cleaning and preprocessing on real tabular datasets like Titanic or House Prices
+- Feature engineering with pandas and scikit-learn pipelines
+- Cross-validation, model comparison, and simple hyperparameter tuning
+- Basic regression/classification using sklearn models
+- SQL practice with joins, group by, subqueries, and filtering
+- Libraries: pandas, numpy, scikit-learn, matplotlib
+- Use Case: Basic analyst or campus placement tasks with practical code output
+- Output Requirement: Every question must require only runnable code. Use direct prompts like "Write a Python script to..." or "Implement the following function to..." and specify the expected input/output.
+- Examples: "Write code to build a sklearn pipeline for Titanic data and print accuracy (submit only code)", "Implement logistic regression on a small dataset using scikit-learn and return predictions (submit only code)"
 """,
             "Senior": """
-- Focus on complex optimization and advanced system design
-- Advanced data processing and architectures
-- Performance profiling and scaling challenges
-- Examples: "Design and implement a custom cross-validation loop for ML", "Architect a distributed cache system", "Optimize complex data transformation pipelines"
+SENIOR / PLACEMENT DATA SCIENTIST - Focus on stronger coding tasks only:
+- Robust preprocessing for mixed-type tabular data
+- Manual or sklearn-based regression/classification implementations
+- Efficient pandas transformations and SQL query writing
+- Cross-validation, model selection, and metric calculation
+- Libraries: pandas, numpy, scikit-learn, matplotlib
+- Use Case: Final-year B.Tech or placement-level coding challenge with practical data tasks
+- Output Requirement: Every question must be code-only. Ask for implementation using phrases like "Write a Python script to..." or "Implement the following function to..." and forbid explanation in the response.
+- Examples: "Implement linear regression from scratch for a small dataset (submit only code)", "Write code to preprocess House Prices data, train a model, and output predictions (submit only code)"
 """,
             "HR": """
                 Focus on universal behavioral questions using the STAR method. Use only these categories: Conflict Resolution, Ownership, Adaptability, Initiative, and Decision Making. Do not ask about HR policies, MBA concepts, or coding. Every question must begin with either "Tell me about a time when" or "Share an example where". Each question should describe a different real-life situation, stakeholder, pressure point, or outcome so the wording is unique every time.
@@ -218,6 +265,15 @@ IMPORTANT FOR ORAL-ONLY INTERVIEWS:
             role_instruction = (
                 "For behavioral roles, act as a professional interviewer focused on universal behavioral competencies. Ask only situational questions that evaluate conflict resolution, ownership, adaptability, initiative, leadership, and decision making. Avoid HR policies, MBA concepts, coding, and all technical jargon unless it refers to general professional tools."
             )
+        elif request.role.strip().lower() in {"data scientist", "data-scientist", "datascientist"}:
+            role_instruction = (
+                "You are a placement-focused Data Science interviewer for final-year B.Tech and college campus hiring. Ask only coding tasks. "
+                "Use familiar datasets like Iris, Titanic, House Prices, or simple business tables. "
+                "Keep questions at entry-level placement difficulty using pandas, numpy, scikit-learn, and basic SQL. "
+                "Focus on array manipulation, loading CSVs, removing nulls, simple encoding, train-test split, linear regression, logistic regression, and basic query writing. "
+                "Avoid advanced system design, complex architecture, or theory-heavy prompts. "
+                "Every question must ask the candidate to write code only, not explain the approach."
+            )
 
         if is_hr_role:
             system_prompt = f"""
@@ -239,6 +295,43 @@ IMPORTANT FOR ORAL-ONLY INTERVIEWS:
     - Keep every question behavioral, specific, and aligned to the requested level.
     - Vary the scenario, people involved, pressure, and outcome so questions are unique and not copy-pasted.
     - If interview type is ORAL-ONLY, keep the question purely situational and conversational.
+    """
+        elif request.role.strip().lower() in {"data scientist", "data-scientist", "datascientist"}:
+            # Data Scientist specific system prompt with anti-repetition and scenario generator
+            random_seed = random.randint(0, 9999)
+            selected_scenario = scenario_datasets[random_seed % len(scenario_datasets)]
+            selected_topic = foundational_topics[random_seed % len(foundational_topics)]
+            
+            system_prompt = f"""
+    You are a placement-level Data Science technical interviewer for final-year B.Tech and campus placement practice.
+    Role: {request.role}
+    Level: {request.level}
+    Language: {effective_language}
+    Interview type: {request.interview_type.upper()}
+    Industry Scenario: {selected_scenario}
+    Foundational Topic: {selected_topic}
+    Randomization Seed: {random_seed}
+    
+    Difficulty Guidelines:
+{level_guidelines}
+
+    Anti-Repetition Rules (CRITICAL):
+    - Generate unique questions based on the industry scenario and foundational topic provided
+    - Rotate across 10-15 basic DS topics so the same question does not repeat back-to-back
+    - Prohibit advanced architecture, system design, or theory-heavy prompts
+    - Keep the difficulty at college lab exam or entry-level placement level
+    - Questions must be grounded in the selected scenario, not generic textbook examples
+    - Use familiar data contexts like Iris, Titanic, House Prices, or simple business tables
+    
+    Question Generation Rules (CODE-ONLY for coding tasks):
+    - Return only interview questions, one per line, with no numbering or explanations
+    - For coding tasks, each question MUST be phrased as a direct coding prompt and MUST include one of these starts: "Write a Python script to..." or "Implement the following function to...". Each coding question MUST explicitly state that the candidate should submit ONLY code (no explanation, no prose)
+    - Prefer practical implementation tasks over conceptual questions for Data Scientist coding rounds
+    - Use the selected foundational topic to shape the task: array manipulation, null handling, encoding, regression, train-test split, or basic SQL
+    - For ORAL-ONLY mode: Ask conceptual questions about data science concepts, not code writing
+    - For CODING-MIX mode: Keep the coding portion code-only and placement-level
+    - Never ask duplicate variations of the same problem
+    - Ensure each question targets a different foundational skill area from the topic list
     """
         else:
             system_prompt = f"""
@@ -265,6 +358,30 @@ Requirements:
 - If role is HR or Behavioral, do not ask for code or technical implementation details
 - Make questions specific, actionable, and relevant to {request.role}
 - For {request.interview_type}, follow the mixing requirements specified in the system prompt
+"""
+
+        # Add Data Scientist specific user prompt enhancements
+        is_data_scientist = request.role.strip().lower() in {"data scientist", "data-scientist", "datascientist"}
+        if is_data_scientist and request.interview_type == "coding-mix":
+            user_prompt += """
+
+IMPORTANT FOR DATA SCIENTIST CODING-MIX INTERVIEWS (CODE-ONLY TASKS):
+- Each question must involve practical data manipulation or ML model building using pandas, numpy, scikit-learn, or basic SQL.
+- Every coding question MUST begin with an explicit coding directive such as "Write a Python script to..." or "Implement the following function to..." and MUST state that the candidate should submit ONLY code (no prose explanation).
+- Include questions about array manipulation, removing nulls, filling missing values, one-hot encoding, logistic/linear regression, and simple SQL queries.
+- Use familiar datasets such as Iris, Titanic, House Prices, or small tabular business tables.
+- Ensure questions are unique and avoid repetition across the set; rotate through foundational DS topics like groupby, joins, split data, scaling, basic plots, and simple metrics.
+- Keep the wording strictly code-focused and avoid asking for explanations or theory.
+"""
+        elif is_data_scientist and request.interview_type == "oral-only":
+            user_prompt += """
+
+IMPORTANT FOR DATA SCIENTIST ORAL-ONLY INTERVIEWS:
+- Ask conceptual questions about data science topics, NOT coding or implementation
+- Questions should probe understanding of: machine learning theory, statistical reasoning, data cleaning strategies, experimental design, model evaluation, bias-variance tradeoff, overfitting, regularization concepts
+- Discuss real-world scenarios and business implications
+- Avoid asking for code or pseudocode - focus on thought process and reasoning
+- Evaluate critical thinking, domain knowledge, and communication of complex concepts
 """
 
         try:
@@ -500,15 +617,22 @@ async def evaluate(request: EvaluationRequest):
     You are a strict technical grader. Evaluate the Answer/Code against the Question.
     Return ONLY JSON in this format: {"score": <0-100>, "feedback": "<string>", "confidenceScore": <float>}.
     The score must be an integer from 0 to 100.
-    Scoring rubric:
-    - 90-100: Complete, accurate, specific, and well-reasoned answer.
-    - 70-89: Mostly correct with minor gaps.
-    - 40-69: Partially correct, missing key steps/details.
-    - 0-39: Incorrect, vague, off-topic, or too shallow.
-    Feedback requirements:
+    General Scoring rubric (non-behavioral roles):
+    - 90-100: Complete, accurate, specific, and well-reasoned implementation.
+    - 70-89: Mostly correct implementation with minor gaps or inefficiencies.
+    - 40-69: Partially correct, missing key steps, edge cases, or has noticeable inefficiencies.
+    - 0-39: Incorrect, fails basic requirements, or is non-functional.
+
+    IMPORTANT (Data Scientist coding evaluation):
+    - If the Role is Data Scientist and the question is a coding task (the question will include directives such as "Write a Python script to" or "Implement the following function to"), EVALUATE ONLY THE SUBMITTED CODE. Ignore any surrounding verbal explanation. The expected candidate output is PURE CODE.
+    - Grade primarily on: (1) Correctness (does the code meet the specification and handle edge cases), (2) Efficiency (time/space complexity), (3) Syntax and runtime errors (code must be executable), and (4) Robustness (input validation, edge cases).
+    - If the submission contains prose or explanation in addition to code, focus evaluation on the code block only. If no code is submitted for a coding task, assign score 0 and explain that code was expected.
+    - Feedback should be concise and focused on code-level issues: failing tests, incorrect logic, performance bottlenecks, and exact suggestions to fix the code.
+
+    Feedback requirements for all technical roles:
     - Be detailed and actionable.
     - Mention what was good, what was missing, and exactly how to improve.
-    - Keep feedback specific to the question and provided answer/code.
+    - Keep feedback specific to the question and provided code.
     """
 
         user_prompt = f"""

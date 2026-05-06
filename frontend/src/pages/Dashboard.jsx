@@ -65,11 +65,17 @@ const Dashboard = () => {
   });
 
   // Auto-select "Oral only" when HR/Behavioral is chosen
+  // Reset to "Coding Mix" when switching to Data Scientist if "Oral only" was selected
   useEffect(() => {
     if (formData.role === "HR/Behavioral") {
       setFormData(prev => ({
         ...prev,
         interviewType: 'oral-only'
+      }));
+    } else if (formData.role === "Data Scientist" && formData.interviewType === "oral-only") {
+      setFormData(prev => ({
+        ...prev,
+        interviewType: 'coding-mix'
       }));
     }
   }, [formData.role]);
@@ -334,9 +340,26 @@ const Dashboard = () => {
                   <span>Step 3: Question Focus</span>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {TYPES.map((type) => (
-                    formData.role === "HR/Behavioral" && type.value === "coding-mix" ? null : (
-                      <label key={type.value} className={`cursor-pointer rounded-3xl border p-4 transition ${formData.interviewType === type.value ? 'border-teal-400 bg-teal-500/15 text-teal-200' : 'border-white/10 bg-white/5 text-slate-200 hover:border-teal-400/40 hover:bg-slate-800/70'}`}>
+                  {TYPES.map((type) => {
+                    // Hide "Coding Mix" for HR/Behavioral
+                    if (formData.role === "HR/Behavioral" && type.value === "coding-mix") {
+                      return null;
+                    }
+                    
+                    // Completely hide "Oral only" for Data Scientist
+                    if (formData.role === "Data Scientist" && type.value === "oral-only") {
+                      return null;
+                    }
+                    
+                    return (
+                      <label
+                        key={type.value}
+                        className={`cursor-pointer rounded-3xl border p-4 transition ${
+                          formData.interviewType === type.value
+                            ? 'border-teal-400 bg-teal-500/15 text-teal-200'
+                            : 'border-white/10 bg-white/5 text-slate-200 hover:border-teal-400/40 hover:bg-slate-800/70'
+                        }`}
+                      >
                         <input
                           type="radio"
                           name="interviewType"
@@ -347,8 +370,8 @@ const Dashboard = () => {
                         />
                         <p className="font-semibold">{type.label}</p>
                       </label>
-                    )
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
